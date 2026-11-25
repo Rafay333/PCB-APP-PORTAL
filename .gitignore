@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.expo/
+.expo-shared/
+*.log
+.env
+.env.local
+coverage/
+uploads/profiles/*
+!uploads/profiles/.gitkeep
+.DS_Store
+*.tsbuildinfo
+android/
+ios/
+web-build/

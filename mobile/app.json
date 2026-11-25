@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "PCB Smart Employee",
+    "slug": "pcb-smart-employee",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "pk.gov.pcb.smartemployee"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#0B3D2E"
+      },
+      "package": "pk.gov.pcb.smartemployee",
+      "versionCode": 1
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-asset",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B3D2E",
+          "image": "./assets/images/splash-bg.png",
+          "imageWidth": 300,
+          "resizeMode": "cover",
+          "enableFullScreenImage_legacy": true
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "07e1cadf-c6a3-4443-b1e8-cf308cc337bc"
+      }
+    },
+    "owner": "rafay333"
+  }
+}

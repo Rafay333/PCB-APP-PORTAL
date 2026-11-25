@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  HALF_DAY
+  ON_LEAVE
+}
+
+enum LeaveType {
+  ANNUAL
+  SICK
+  CASUAL
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model User {
+  id               String    @id @default(uuid())
+  email            String    @unique
+  passwordHash     String
+  fullName         String
+  employeeId       String    @unique
+  department       String?
+  designation      String?
+  phone            String?
+  profilePhoto     String?
+  role             Role      @default(EMPLOYEE)
+  isActive         Boolean   @default(true)
+  faceRegistered   Boolean   @default(false)
+  faceTemplateId   String?
+  faceRegisteredAt DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  refreshTokens  RefreshToken[]
+  attendances    Attendance[]
+  leaveRequests  LeaveRequest[] @relation("LeaveApplicant")
+  leaveApprovals LeaveRequest[] @relation("LeaveApprover")
+  leaveBalances  LeaveBalance[]
+
+  @@index([department])
+  @@index([role])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Attendance {
+  id         String           @id @default(uuid())
+  userId     String
+  date       DateTime         @db.Date
+  checkInAt  DateTime?
+  checkOutAt DateTime?
+  status     AttendanceStatus @default(PRESENT)
+  notes      String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([date])
+}
+
+model LeaveBalance {
+  id        String    @id @default(uuid())
+  userId    String
+  year      Int
+  leaveType LeaveType
+  total     Int
+  used      Int       @default(0)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year, leaveType])
+}
+
+model LeaveRequest {
+  id           String      @id @default(uuid())
+  userId       String
+  leaveType    LeaveType
+  startDate    DateTime    @db.Date
+  endDate      DateTime    @db.Date
+  days         Float
+  reason       String
+  status       LeaveStatus @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  reviewNote   String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  user         User        @relation("LeaveApplicant", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy   User?       @relation("LeaveApprover", fields: [reviewedById], references: [id])
+
+  @@index([userId, status])
+  @@index([status])
+}
