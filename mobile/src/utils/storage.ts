@@ -48,20 +48,25 @@ export async function clearTokens(): Promise<void> {
 }
 
 const REMEMBER_KEY = 'pcb_remember_me';
+const REMEMBERED_CNIC_KEY = 'pcb_remembered_cnic';
 const REMEMBERED_EMAIL_KEY = 'pcb_remembered_email';
 
-export async function getRememberMe(): Promise<{ remember: boolean; email: string }> {
+export async function getRememberMe(): Promise<{ remember: boolean; cnic: string }> {
   const remember = (await getItem(REMEMBER_KEY)) === '1';
-  const email = (await getItem(REMEMBERED_EMAIL_KEY)) ?? '';
-  return { remember, email };
+  let cnic = (await getItem(REMEMBERED_CNIC_KEY)) ?? '';
+  if (!cnic) {
+    cnic = (await getItem(REMEMBERED_EMAIL_KEY)) ?? '';
+  }
+  return { remember, cnic };
 }
 
-export async function setRememberMe(remember: boolean, email: string): Promise<void> {
+export async function setRememberMe(remember: boolean, cnic: string): Promise<void> {
   if (remember) {
     await setItem(REMEMBER_KEY, '1');
-    await setItem(REMEMBERED_EMAIL_KEY, email.trim());
+    await setItem(REMEMBERED_CNIC_KEY, cnic.trim());
   } else {
     await deleteItem(REMEMBER_KEY);
+    await deleteItem(REMEMBERED_CNIC_KEY);
     await deleteItem(REMEMBERED_EMAIL_KEY);
   }
 }

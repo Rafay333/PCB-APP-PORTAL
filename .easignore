@@ -1,0 +1,27 @@
+# EAS Build archive — mobile app only (see mobile/eas.json).
+# Without this, the whole repo is tarballed (~2GB+) and uploads fail.
+
+# Reference apps (do not ship with PCB mobile)
+SmartSWM/
+CDA-Clean-Islamabad/
+
+# Other packages in this repo
+backend/
+portal/
+docs/
+scripts/
+
+# Local / data
+*.xlsx
+uploads/
+.env
+.env.*
+
+# Caches (redundant with .gitignore; keeps archives small)
+**/node_modules/
+**/.expo/
+**/dist/
+**/android/
+**/ios/
+**/.git/
+**/*.log

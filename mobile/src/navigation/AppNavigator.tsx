@@ -1,94 +1,139 @@
+import { ComponentProps } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Text } from 'react-native';
-import { HomeScreen } from '../screens/home/HomeScreen';
-import { AttendanceScreen } from '../screens/attendance/AttendanceScreen';
-import { LeaveScreen } from '../screens/leave/LeaveScreen';
-import { useAuthStore } from '../store/authStore';
+import { Ionicons } from '@expo/vector-icons';
+import { HomeNavigator } from './HomeNavigator';
+import { ReportsScreen } from '../screens/reports/ReportsScreen';
+import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { colors } from '../theme';
-import { AdminNavigator } from './AdminNavigator';
-import { ProfileNavigator } from './ProfileNavigator';
-import { EmployeeTabParamList, ManagerTabParamList } from './types';
+import { confirmLogout } from '../utils/confirmLogout';
+import { EmployeeTabParamList } from './types';
 
-const EmployeeTabs = createBottomTabNavigator<EmployeeTabParamList>();
-const ManagerTabs = createBottomTabNavigator<ManagerTabParamList>();
+const Tabs = createBottomTabNavigator<EmployeeTabParamList>();
 
-function TabIcon({ label, color }: { label: string; color: string }) {
-  return <Text style={{ color, fontSize: 16 }}>{label}</Text>;
+type IonName = ComponentProps<typeof Ionicons>['name'];
+
+function LogoutPlaceholder() {
+  return <View style={styles.placeholder} />;
+}
+
+function tabIcon(name: IonName, focusedName: IonName) {
+  return ({ color, focused }: { color: string; focused: boolean }) => (
+    <Ionicons name={focused ? focusedName : name} size={24} color={color} />
+  );
+}
+
+function tabLabel(label: string) {
+  return ({ focused, color }: { focused: boolean; color: string }) => (
+    <View style={styles.labelWrap}>
+      <Text style={[styles.label, { color }, focused && styles.labelActive]}>{label}</Text>
+      <View style={[styles.activeBar, !focused && styles.activeBarHidden]} />
+    </View>
+  );
 }
 
 export function AppNavigator() {
-  const role = useAuthStore((s) => s.user?.role);
-  const isManagerial = role === 'ADMIN' || role === 'MANAGER';
-
-  if (isManagerial) {
-    return (
-      <ManagerTabs.Navigator
-        screenOptions={{
-          headerShown: false,
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.muted,
-        }}
-      >
-        <ManagerTabs.Screen
-          name="Home"
-          component={HomeScreen}
-          options={{ tabBarIcon: ({ color }) => <TabIcon label="⌂" color={color} /> }}
-        />
-        <ManagerTabs.Screen
-          name="Attendance"
-          component={AttendanceScreen}
-          options={{ tabBarIcon: ({ color }) => <TabIcon label="⏱" color={color} /> }}
-        />
-        <ManagerTabs.Screen
-          name="Leave"
-          component={LeaveScreen}
-          options={{ tabBarIcon: ({ color }) => <TabIcon label="✈" color={color} /> }}
-        />
-        <ManagerTabs.Screen
-          name="Admin"
-          component={AdminNavigator}
-          options={{
-            title: 'Manage',
-            tabBarIcon: ({ color }) => <TabIcon label="☰" color={color} />,
-          }}
-        />
-        <ManagerTabs.Screen
-          name="Profile"
-          component={ProfileNavigator}
-          options={{ tabBarIcon: ({ color }) => <TabIcon label="◎" color={color} /> }}
-        />
-      </ManagerTabs.Navigator>
-    );
-  }
-
   return (
-    <EmployeeTabs.Navigator
+    <Tabs.Navigator
+      safeAreaInsets={{ bottom: 0 }}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.muted,
+        tabBarActiveTintColor: colors.primaryDark,
+        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarStyle: styles.tabBar,
+        tabBarItemStyle: styles.item,
       }}
     >
-      <EmployeeTabs.Screen
+      <Tabs.Screen
         name="Home"
-        component={HomeScreen}
-        options={{ tabBarIcon: ({ color }) => <TabIcon label="⌂" color={color} /> }}
+        component={HomeNavigator}
+        options={{
+          tabBarIcon: tabIcon('home-outline', 'home'),
+          tabBarLabel: tabLabel('Home'),
+          tabBarItemStyle: [styles.item, styles.itemFirst],
+        }}
       />
-      <EmployeeTabs.Screen
-        name="Attendance"
-        component={AttendanceScreen}
-        options={{ tabBarIcon: ({ color }) => <TabIcon label="⏱" color={color} /> }}
+      <Tabs.Screen
+        name="Reports"
+        component={ReportsScreen}
+        options={{
+          tabBarIcon: tabIcon('stats-chart-outline', 'stats-chart'),
+          tabBarLabel: tabLabel('Reports'),
+        }}
       />
-      <EmployeeTabs.Screen
-        name="Leave"
-        component={LeaveScreen}
-        options={{ tabBarIcon: ({ color }) => <TabIcon label="✈" color={color} /> }}
+      <Tabs.Screen
+        name="Settings"
+        component={SettingsScreen}
+        options={{
+          tabBarIcon: tabIcon('settings-outline', 'settings'),
+          tabBarLabel: tabLabel('Settings'),
+        }}
       />
-      <EmployeeTabs.Screen
-        name="Profile"
-        component={ProfileNavigator}
-        options={{ tabBarIcon: ({ color }) => <TabIcon label="◎" color={color} /> }}
+      <Tabs.Screen
+        name="Logout"
+        component={LogoutPlaceholder}
+        options={{
+          tabBarIcon: tabIcon('log-out-outline', 'log-out-outline'),
+          tabBarLabel: tabLabel('Logout'),
+        }}
+        listeners={{
+          tabPress: (e) => {
+            e.preventDefault();
+            confirmLogout();
+          },
+        }}
       />
-    </EmployeeTabs.Navigator>
+    </Tabs.Navigator>
   );
 }
+
+const styles = StyleSheet.create({
+  tabBar: {
+    backgroundColor: colors.surface,
+    borderTopWidth: 0,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    height: 74,
+    paddingTop: 8,
+    paddingBottom: 8,
+    paddingHorizontal: 6,
+    shadowColor: '#0B3B2A',
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: -4 },
+    elevation: 16,
+  },
+  item: {
+    borderLeftWidth: 1,
+    borderLeftColor: '#E6ECEA',
+    marginVertical: 4,
+  },
+  itemFirst: {
+    borderLeftWidth: 0,
+  },
+  labelWrap: {
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  label: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  labelActive: {
+    fontWeight: '800',
+  },
+  activeBar: {
+    marginTop: 4,
+    width: 26,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.primaryDark,
+  },
+  activeBarHidden: {
+    backgroundColor: 'transparent',
+  },
+  placeholder: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+});

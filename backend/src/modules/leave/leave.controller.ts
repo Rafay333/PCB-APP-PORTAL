@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { asId } from '../../utils/ids';
 import { sendSuccess } from '../../utils/apiResponse';
 import { leaveService } from './leave.service';
 import { ApplyLeaveInput, LeaveListQuery, ReviewLeaveInput } from './leave.schema';
@@ -24,7 +25,7 @@ export class LeaveController {
   };
 
   cancel = async (req: Request, res: Response) => {
-    const leave = await leaveService.cancel(req.user!.id, req.params.id);
+    const leave = await leaveService.cancel(req.user!.id, asId(req.params.id));
     return sendSuccess(res, leave, 'Leave request cancelled');
   };
 
@@ -39,7 +40,7 @@ export class LeaveController {
   review = async (req: Request, res: Response) => {
     const leave = await leaveService.review(
       req.user!,
-      req.params.id,
+      asId(req.params.id),
       req.body as ReviewLeaveInput,
     );
     return sendSuccess(res, leave, 'Leave request reviewed');

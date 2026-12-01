@@ -32,6 +32,9 @@ function flushQueue(error: unknown, token: string | null) {
 }
 
 apiClient.interceptors.request.use(async (req: InternalAxiosRequestConfig) => {
+  if (config.OFFLINE_UI_ONLY) {
+    return Promise.reject(new axios.CanceledError('Offline UI-only mode'));
+  }
   const token = await getAccessToken();
   if (token) {
     req.headers.Authorization = `Bearer ${token}`;
@@ -47,7 +50,11 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    if (original.url?.includes('/auth/login') || original.url?.includes('/auth/refresh')) {
+    if (
+      original.url?.includes('/auth/login') ||
+      original.url?.includes('/auth/login-mobile') ||
+      original.url?.includes('/auth/refresh')
+    ) {
       return Promise.reject(error);
     }
 

@@ -1,8 +1,10 @@
 import { Request, Response } from 'express';
+import { asId } from '../../utils/ids';
 import { sendSuccess } from '../../utils/apiResponse';
 import { AppError } from '../../utils/AppError';
 import { usersService } from './users.service';
 import {
+  AdminResetPasswordInput,
   CreateEmployeeInput,
   ListEmployeesQuery,
   UpdateEmployeeInput,
@@ -35,7 +37,7 @@ export class UsersController {
   };
 
   getById = async (req: Request, res: Response) => {
-    const user = await usersService.getEmployeeById(req.user!, req.params.id);
+    const user = await usersService.getEmployeeById(req.user!, asId(req.params.id));
     return sendSuccess(res, user, 'Employee fetched');
   };
 
@@ -47,14 +49,14 @@ export class UsersController {
   update = async (req: Request, res: Response) => {
     const user = await usersService.updateEmployee(
       req.user!,
-      req.params.id,
+      asId(req.params.id),
       req.body as UpdateEmployeeInput,
     );
     return sendSuccess(res, user, 'Employee updated');
   };
 
   deactivate = async (req: Request, res: Response) => {
-    const user = await usersService.deactivateEmployee(req.user!, req.params.id);
+    const user = await usersService.deactivateEmployee(req.user!, asId(req.params.id));
     return sendSuccess(res, user, 'Employee deactivated');
   };
 }

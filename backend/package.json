@@ -12,6 +12,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",
+    "import:ground-staff": "tsx prisma/import-ground-staff.ts",
+    "seed:regions": "tsx prisma/seed-regions.ts",
     "db:setup": "prisma migrate dev && tsx prisma/seed.ts"
   },
   "prisma": {
@@ -27,6 +29,7 @@
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
     "multer": "^1.4.5-lts.1",
+    "sharp": "^0.35.5",
     "zod": "^3.24.2"
   },
   "devDependencies": {
@@ -43,6 +46,7 @@
     "prettier": "^3.5.3",
     "prisma": "^6.5.0",
     "tsx": "^4.19.3",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "xlsx": "^0.18.5"
   }
 }

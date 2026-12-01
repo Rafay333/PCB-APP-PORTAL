@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'MANAGER' | 'EMPLOYEE';
+export type Role = 'ADMIN' | 'REGION_ADMIN' | 'MANAGER' | 'EMPLOYEE';
 export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'HALF_DAY' | 'ON_LEAVE';
 export type LeaveType = 'ANNUAL' | 'SICK' | 'CASUAL';
 export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -14,6 +14,7 @@ export interface User {
   email: string;
   fullName: string;
   employeeId: string;
+  cnic?: string | null;
   department: string | null;
   designation: string | null;
   phone: string | null;
@@ -21,6 +22,7 @@ export interface User {
   role: Role;
   isActive: boolean;
   faceRegistered: boolean;
+  facePhotoPath?: string | null;
   faceTemplateId: string | null;
   faceRegisteredAt: string | null;
   createdAt: string;
@@ -44,6 +46,13 @@ export interface AttendanceRecord {
   checkOutAt: string | null;
   status: AttendanceStatus;
   notes: string | null;
+  checkInLat?: number | null;
+  checkInLng?: number | null;
+  checkOutLat?: number | null;
+  checkOutLng?: number | null;
+  checkInPhotoPath?: string | null;
+  checkOutPhotoPath?: string | null;
+  faceScore?: number | null;
 }
 
 export interface TodayAttendance {

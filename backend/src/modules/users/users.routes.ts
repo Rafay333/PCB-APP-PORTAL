@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { Role } from '@prisma/client';
+import { Role } from '../../domain/enums';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { authenticate } from '../../middleware/auth';
 import { requireRoles } from '../../middleware/roleGuard';
@@ -27,30 +27,30 @@ router.post(
 
 router.get(
   '/',
-  requireRoles(Role.ADMIN, Role.MANAGER),
+  requireRoles(Role.ADMIN, Role.REGION_ADMIN, Role.MANAGER),
   validate(listEmployeesQuerySchema, 'query'),
   asyncHandler(usersController.list),
 );
 router.post(
   '/',
-  requireRoles(Role.ADMIN, Role.MANAGER),
+  requireRoles(Role.ADMIN, Role.REGION_ADMIN, Role.MANAGER),
   validate(createEmployeeSchema),
   asyncHandler(usersController.create),
 );
 router.get(
   '/:id',
-  requireRoles(Role.ADMIN, Role.MANAGER),
+  requireRoles(Role.ADMIN, Role.REGION_ADMIN, Role.MANAGER),
   asyncHandler(usersController.getById),
 );
 router.patch(
   '/:id',
-  requireRoles(Role.ADMIN, Role.MANAGER),
+  requireRoles(Role.ADMIN, Role.REGION_ADMIN, Role.MANAGER),
   validate(updateEmployeeSchema),
   asyncHandler(usersController.update),
 );
 router.post(
   '/:id/deactivate',
-  requireRoles(Role.ADMIN, Role.MANAGER),
+  requireRoles(Role.ADMIN, Role.REGION_ADMIN, Role.MANAGER),
   asyncHandler(usersController.deactivate),
 );
 

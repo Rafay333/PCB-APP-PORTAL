@@ -1,4 +1,5 @@
-import { AttendanceStatus, LeaveStatus, Prisma, Role } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { AttendanceStatus, LeaveStatus, Role } from '../../domain/enums';
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../utils/AppError';
 import { AuthUser } from '../../middleware/auth';
@@ -28,7 +29,7 @@ function eachDate(start: Date, end: Date): Date[] {
 }
 
 export class LeaveService {
-  async apply(userId: string, input: ApplyLeaveInput) {
+  async apply(userId: number, input: ApplyLeaveInput) {
     const startDate = parseDateOnly(input.startDate);
     const endDate = parseDateOnly(input.endDate);
     const days = countLeaveDays(startDate, endDate);
@@ -82,7 +83,7 @@ export class LeaveService {
     });
   }
 
-  async myRequests(userId: string, query: LeaveListQuery) {
+  async myRequests(userId: number, query: LeaveListQuery) {
     const where: Prisma.LeaveRequestWhereInput = { userId };
     if (query.status) {
       where.status = query.status;
@@ -100,7 +101,7 @@ export class LeaveService {
     return { items, total, page: query.page, limit: query.limit };
   }
 
-  async getBalance(userId: string, year = new Date().getFullYear()) {
+  async getBalance(userId: number, year = new Date().getFullYear()) {
     await ensureLeaveBalances(userId, year);
     const balances = await prisma.leaveBalance.findMany({
       where: { userId, year },
@@ -112,7 +113,7 @@ export class LeaveService {
     }));
   }
 
-  async cancel(userId: string, leaveId: string) {
+  async cancel(userId: number, leaveId: number) {
     const leave = await prisma.leaveRequest.findUnique({ where: { id: leaveId } });
     if (!leave || leave.userId !== userId) {
       throw new AppError('Leave request not found', 404);
@@ -132,10 +133,7 @@ export class LeaveService {
     };
 
     if (actor.role === Role.MANAGER) {
-      if (!actor.department) {
-        return { items: [], total: 0, page: query.page, limit: query.limit };
-      }
-      where.user = { department: actor.department };
+      where.user = { managerId: actor.id };
     }
 
     const skip = (query.page - 1) * query.limit;
@@ -163,7 +161,7 @@ export class LeaveService {
     return { items, total, page: query.page, limit: query.limit };
   }
 
-  async review(actor: AuthUser, leaveId: string, input: ReviewLeaveInput) {
+  async review(actor: AuthUser, leaveId: number, input: ReviewLeaveInput) {
     const leave = await prisma.leaveRequest.findUnique({
       where: { id: leaveId },
       include: { user: true },
@@ -174,11 +172,8 @@ export class LeaveService {
     if (leave.status !== LeaveStatus.PENDING) {
       throw new AppError('Leave request is not pending', 400);
     }
-    if (
-      actor.role === Role.MANAGER &&
-      (!actor.department || actor.department !== leave.user.department)
-    ) {
-      throw new AppError('Forbidden: outside your department', 403);
+    if (actor.role === Role.MANAGER && leave.user.managerId !== actor.id) {
+      throw new AppError('Forbidden: outside your team', 403);
     }
 
     if (input.status === LeaveStatus.REJECTED) {

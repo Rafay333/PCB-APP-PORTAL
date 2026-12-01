@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
-import { Role } from '@prisma/client';
+import { Role } from '../domain/enums';
 import { AppError } from '../utils/AppError';
 
 export const requireRoles =

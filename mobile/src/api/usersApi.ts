@@ -41,7 +41,7 @@ export const usersApi = {
     });
     return data.data;
   },
-  list: async (params?: { search?: string; page?: number; limit?: number }) => {
+  list: async (params?: { search?: string; page?: number; limit?: number; role?: Role }) => {
     const { data } = await apiClient.get<ApiResponse<Paginated<User>>>('/users', { params });
     return data.data;
   },

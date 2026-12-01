@@ -1,3 +1,8 @@
+# Reference clones — not part of PCB builds (keeps EAS/git lean)
+SmartSWM/
+CDA-Clean-Islamabad/
+face_service-wheels/
+
 node_modules/
 dist/
 .expo/

@@ -7,17 +7,26 @@ import {
   signRefreshToken,
   verifyRefreshToken,
 } from '../../utils/jwt';
-import { toPublicUser } from '../../utils/userSerializer';
+import { parseUserRole, toPublicUser } from '../../utils/userSerializer';
+import { Role } from '../../domain/enums';
+import { cnicDigits, formatCnic } from '../../utils/cnic';
 import {
   ChangePasswordInput,
   LoginInput,
+  LoginMobileInput,
   LogoutInput,
   RefreshInput,
 } from './auth.schema';
 
 export class AuthService {
   async login(input: LoginInput) {
-    const user = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
+    const user = await prisma.user.findUnique({
+      where: { email: input.email.toLowerCase() },
+      include: {
+        region: { select: { id: true, name: true, code: true } },
+        venue: { select: { id: true, name: true } },
+      },
+    });
     if (!user || !user.isActive) {
       throw new AppError('Invalid email or password', 401);
     }
@@ -28,11 +37,62 @@ export class AuthService {
     }
 
     const accessToken = signAccessToken({
-      sub: user.id,
+      sub: String(user.id),
       email: user.email,
-      role: user.role,
+      role: parseUserRole(user.role),
     });
-    const refreshToken = signRefreshToken({ sub: user.id });
+    const refreshToken = signRefreshToken({ sub: String(user.id) });
+
+    await prisma.refreshToken.create({
+      data: {
+        token: refreshToken,
+        userId: user.id,
+        expiresAt: getRefreshExpiryDate(),
+      },
+    });
+
+    return {
+      user: toPublicUser(user),
+      accessToken,
+      refreshToken,
+    };
+  }
+
+  async loginMobile(input: LoginMobileInput) {
+    const formatted = formatCnic(input.cnic);
+    const digits = cnicDigits(input.cnic);
+
+    const user = await prisma.user.findFirst({
+      where: {
+        isActive: true,
+        OR: [
+          { cnic: formatted },
+          ...(digits.length === 13 ? [{ cnic: digits }] : []),
+          ...(digits.length >= 10 ? [{ employeeId: digits }] : []),
+        ],
+      },
+    });
+
+    if (!user) {
+      throw new AppError('Invalid CNIC or password', 401);
+    }
+
+    const role = parseUserRole(user.role);
+    if (role === Role.ADMIN || role === Role.REGION_ADMIN) {
+      throw new AppError('Use the admin portal for this account', 403);
+    }
+
+    const valid = await comparePassword(input.password, user.passwordHash);
+    if (!valid) {
+      throw new AppError('Invalid CNIC or password', 401);
+    }
+
+    const accessToken = signAccessToken({
+      sub: String(user.id),
+      email: user.email,
+      role,
+    });
+    const refreshToken = signRefreshToken({ sub: String(user.id) });
 
     await prisma.refreshToken.create({
       data: {
@@ -71,11 +131,11 @@ export class AuthService {
     }
 
     const accessToken = signAccessToken({
-      sub: stored.user.id,
+      sub: String(stored.user.id),
       email: stored.user.email,
-      role: stored.user.role,
+      role: parseUserRole(stored.user.role),
     });
-    const newRefreshToken = signRefreshToken({ sub: stored.user.id });
+    const newRefreshToken = signRefreshToken({ sub: String(stored.user.id) });
 
     await prisma.$transaction([
       prisma.refreshToken.delete({ where: { id: stored.id } }),
@@ -99,7 +159,7 @@ export class AuthService {
     return { loggedOut: true };
   }
 
-  async changePassword(userId: string, input: ChangePasswordInput) {
+  async changePassword(userId: number, input: ChangePasswordInput) {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
       throw new AppError('User not found', 404);

@@ -1,7 +1,9 @@
+import path from 'path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
-dotenv.config();
+// Scheduled task starts Node with cwd System32. Always read backend\.env next to this package.
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -16,9 +18,14 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  /** SmartSWM face_service base URL, e.g. http://127.0.0.1:8000 */
+  FACE_SERVICE_URL: z.string().optional(),
+  FACE_SERVICE_API_KEY: z.string().optional(),
+  FACE_MATCH_THRESHOLD: z.coerce.number().default(0.45),
   LEAVE_ANNUAL_DAYS: z.coerce.number().default(14),
   LEAVE_SICK_DAYS: z.coerce.number().default(10),
   LEAVE_CASUAL_DAYS: z.coerce.number().default(5),
+  UPLOAD_ROOT: z.string().default('./uploads'),
 });
 
 const parsed = envSchema.safeParse(process.env);

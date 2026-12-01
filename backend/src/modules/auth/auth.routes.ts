@@ -6,6 +6,7 @@ import { authenticate } from '../../middleware/auth';
 import { authController } from './auth.controller';
 import {
   changePasswordSchema,
+  loginMobileSchema,
   loginSchema,
   logoutSchema,
   refreshSchema,
@@ -22,6 +23,12 @@ const authLimiter = rateLimit({
 const router = Router();
 
 router.post('/login', authLimiter, validate(loginSchema), asyncHandler(authController.login));
+router.post(
+  '/login-mobile',
+  authLimiter,
+  validate(loginMobileSchema),
+  asyncHandler(authController.loginMobile),
+);
 router.post('/refresh', authLimiter, validate(refreshSchema), asyncHandler(authController.refresh));
 router.post('/logout', validate(logoutSchema), asyncHandler(authController.logout));
 router.post(

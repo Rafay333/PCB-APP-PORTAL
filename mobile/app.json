@@ -19,7 +19,9 @@
         "backgroundColor": "#0B3D2E"
       },
       "package": "pk.gov.pcb.smartemployee",
-      "versionCode": 1
+      "versionCode": 1,
+      "usesCleartextTraffic": true,
+      "edgeToEdgeEnabled": false
     },
     "plugins": [
       "expo-secure-store",
@@ -33,6 +35,28 @@
           "imageWidth": 300,
           "resizeMode": "cover",
           "enableFullScreenImage_legacy": true
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow PCB Smart Employee to use the camera for face registration and attendance.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      [
+        "expo-navigation-bar",
+        {
+          "hidden": true,
+          "enforceContrast": false
         }
       ]
     ],

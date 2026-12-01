@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -16,221 +17,339 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { z } from 'zod';
 import { getErrorMessage } from '../../api/client';
+import { config } from '../../config';
 import { useAuthStore } from '../../store/authStore';
 import { getRememberMe, setRememberMe } from '../../utils/storage';
+import {
+  BackgroundStar,
+  BatsmanSilhouette,
+  BottomRightWaves,
+  GoldStar,
+  TopLeftWaves,
+} from './LoginDecorations';
 
-const TITLE_GREEN = '#137A47';
-const FIELD_FILL = '#F5F5F5';
-const HINT = '#8E939A';
-const ICON = '#C4C8CE';
+const GOLD = '#D4AF37';
+const GREEN_DEEP = '#0B5C35';
+const GREEN_BTN_TOP = '#05532B';
+const GREEN_BTN_BOT = '#0A4324';
+const FIELD_FILL = '#F4F8F5';
+const ICON_BADGE = '#D1E7DD';
+const HINT = '#8A9A90';
 const LABEL = '#2C2C2E';
-const LOGIN_GREEN = '#004D2C';
 
-const splashBg = require('../../../assets/images/splash-bg.png');
+const pcbLogo = require('../../../assets/images/logo.png');
+const stadiumBg = require('../../../assets/images/splash-bg.png');
 
-const loginSchema = z.object({
-  email: z.string().email('Enter a valid email'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-});
+function formatCnicInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 13);
+  if (digits.length <= 5) return digits;
+  if (digits.length <= 12) return `${digits.slice(0, 5)}-${digits.slice(5)}`;
+  return `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}`;
+}
 
 export function LoginScreen() {
   const login = useAuthStore((s) => s.login);
+  const bypassLogin = useAuthStore((s) => s.bypassLogin);
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
 
-  const [email, setEmail] = useState('');
+  const [cnic, setCnic] = useState('');
   const [password, setPassword] = useState('');
   const [obscurePassword, setObscurePassword] = useState(true);
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cnicFocused, setCnicFocused] = useState(false);
+  const [passwordFocused, setPasswordFocused] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(28)).current;
+  const glowAnim = useRef(new Animated.Value(0.45)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 700,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 700,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(glowAnim, {
+          toValue: 0.75,
+          duration: 2200,
+          useNativeDriver: true,
+        }),
+        Animated.timing(glowAnim, {
+          toValue: 0.4,
+          duration: 2200,
+          useNativeDriver: true,
+        }),
+      ]),
+    ).start();
+  }, [fadeAnim, slideAnim, glowAnim]);
 
   useEffect(() => {
     void (async () => {
       const saved = await getRememberMe();
-      if (saved.remember && saved.email) {
+      if (saved.remember && saved.cnic) {
+        setCnic(saved.cnic);
         setRemember(true);
-        setEmail(saved.email);
       }
     })();
   }, []);
 
   const onSubmit = async () => {
     setError(null);
-    const parsed = loginSchema.safeParse({ email: email.trim(), password });
-    if (!parsed.success) {
-      const fieldErrors = parsed.error.flatten().fieldErrors;
-      setError(fieldErrors.email?.[0] || fieldErrors.password?.[0] || 'Check your details');
-      return;
-    }
-
+    const trimmedCnic = cnic.trim();
     setBusy(true);
     try {
-      await login(parsed.data.email, parsed.data.password);
-      await setRememberMe(remember, parsed.data.email);
-    } catch (err) {
-      setError(getErrorMessage(err, 'Login failed'));
+      if (config.BYPASS_LOGIN) {
+        if (remember && trimmedCnic) {
+          await setRememberMe(true, trimmedCnic);
+        }
+        bypassLogin();
+        return;
+      }
+      if (!trimmedCnic || password.length < 6) {
+        setError('Enter your CNIC and password.');
+        return;
+      }
+      await login(trimmedCnic, password);
+      await setRememberMe(remember, trimmedCnic);
+    } catch (e: unknown) {
+      setError(getErrorMessage(e, 'Login failed. Check CNIC and password.'));
     } finally {
       setBusy(false);
     }
   };
 
-  // More hero = more of the full stadium art; sheet sits lower
-  const sheetMinHeight = Math.min(Math.max(height * 0.46, 360), 480);
-  const heroHeight = Math.max(height - sheetMinHeight, height * 0.48);
+  const cardWidth = Math.min(width - 40, 360);
 
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
 
-      {/* Full-bleed background — art already includes PCB logo + name */}
-      <Image
-        source={splashBg}
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width,
-          height,
-        }}
-        resizeMode="cover"
-        accessibilityLabel="PCB stadium background"
-      />
+      {/* Decorative layer — never steal taps from the form */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <LinearGradient
+          colors={['#05381E', '#0A4A28', '#062818', '#001A0D']}
+          locations={[0, 0.28, 0.62, 1]}
+          style={StyleSheet.absoluteFill}
+        />
 
-      {/* Light edge scrim only — keep the photo clear */}
-      <LinearGradient
-        colors={['rgba(0,0,0,0.15)', 'transparent', 'transparent', 'rgba(0,0,0,0.25)']}
-        locations={[0, 0.18, 0.55, 1]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
+        <Image
+          source={stadiumBg}
+          style={[styles.stadium, { width, height: height * 0.55, top: height * 0.12 }]}
+          resizeMode="cover"
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
+        <LinearGradient
+          colors={[
+            'rgba(5,56,30,0.55)',
+            'rgba(5,56,30,0.25)',
+            'rgba(0,26,13,0.45)',
+            'rgba(0,26,13,0.92)',
+          ]}
+          locations={[0, 0.35, 0.7, 1]}
+          style={[styles.stadiumScrim, { height: height * 0.55, top: height * 0.12 }]}
+        />
+
+        <Animated.View
+          style={[
+            styles.lightBloom,
+            {
+              top: height * 0.22,
+              opacity: glowAnim,
+            },
+          ]}
+        />
+
+        <TopLeftWaves width={Math.min(240, width * 0.58)} height={170} />
+        <BackgroundStar size={Math.min(210, width * 0.52)} />
+        <BottomRightWaves width={Math.min(280, width * 0.7)} height={210} />
+        <BatsmanSilhouette width={Math.min(150, width * 0.36)} height={170} />
+      </View>
 
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={styles.formLayer}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={[styles.scrollContent, { minHeight: height }]}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              minHeight: height,
+              paddingTop: Math.max(insets.top + 12, 28),
+              paddingBottom: Math.max(insets.bottom + 16, 24),
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           bounces={false}
+          showsVerticalScrollIndicator={false}
         >
-          {/* Empty hero so baked-in PCB branding stays readable (no overlapping title) */}
-          <View style={[styles.brandHeader, { minHeight: heroHeight, paddingTop: insets.top }]}>
-            <View style={styles.brandSpacer} />
-            <View style={styles.taglineRow}>
-              <View style={styles.taglineLine} />
-              <Text style={styles.tagline}>Smart Workforce. Stronger PCB.</Text>
-              <View style={styles.taglineLine} />
-            </View>
-          </View>
-
-          <View
+          <Animated.View
             style={[
-              styles.sheet,
+              styles.content,
               {
-                minHeight: sheetMinHeight,
-                paddingBottom: 28 + insets.bottom,
+                opacity: fadeAnim,
+                transform: [{ translateY: slideAnim }],
               },
             ]}
           >
-            <View style={styles.lockBadge}>
-              <Ionicons name="lock-closed" size={22} color={LOGIN_GREEN} />
-            </View>
-            <Text style={styles.loginTitle}>Login</Text>
-            <Text style={styles.loginSubtitle}>
-              Access your account to manage your tasks and attendance.
-            </Text>
-
-            <View style={styles.field}>
-              <Ionicons name="mail-outline" size={22} color={ICON} style={styles.fieldIcon} />
-              <TextInput
-                style={styles.input}
-                value={email}
-                onChangeText={setEmail}
-                placeholder="Email"
-                placeholderTextColor={HINT}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                textContentType="username"
-                returnKeyType="next"
-              />
+            {/* Branding */}
+            <View style={styles.brandBlock}>
+              <View style={styles.logoBadge}>
+                <Image source={pcbLogo} style={styles.logoImage} resizeMode="contain" />
+              </View>
+              <Text style={styles.orgTitle}>Pakistan Cricket Board</Text>
+              <Text style={styles.orgSubtitle}>Staff Management System</Text>
+              <View style={styles.starDivider}>
+                <View style={styles.goldRule} />
+                <GoldStar size={11} />
+                <View style={styles.goldRule} />
+              </View>
             </View>
 
-            <View style={styles.field}>
-              <Ionicons name="lock-closed-outline" size={22} color={ICON} style={styles.fieldIcon} />
-              <TextInput
-                style={styles.input}
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Password"
-                placeholderTextColor={HINT}
-                secureTextEntry={obscurePassword}
-                textContentType="password"
-                returnKeyType="done"
-                onSubmitEditing={() => void onSubmit()}
-              />
-              <Pressable
-                onPress={() => setObscurePassword((v) => !v)}
-                hitSlop={10}
-                accessibilityLabel={obscurePassword ? 'Show password' : 'Hide password'}
-              >
-                <Ionicons
-                  name={obscurePassword ? 'eye-outline' : 'eye-off-outline'}
-                  size={22}
-                  color={ICON}
-                />
-              </Pressable>
-            </View>
-
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-
-            <View style={styles.rowBetween}>
-              <Pressable
-                style={styles.rememberRow}
-                onPress={() => setRemember((v) => !v)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: remember }}
-              >
-                <View style={[styles.checkbox, remember && styles.checkboxOn]}>
-                  {remember ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}
+            {/* Login card */}
+            <View style={[styles.cardOuter, { width: cardWidth }]} collapsable={false}>
+              <View style={styles.cardGlow} pointerEvents="none" />
+              <View style={styles.card} collapsable={false}>
+                {/* CNIC */}
+                <View
+                  style={[
+                    styles.field,
+                    cnicFocused && styles.fieldFocused,
+                  ]}
+                  collapsable={false}
+                >
+                  <View style={styles.iconBadge} pointerEvents="none">
+                    <Ionicons name="card-outline" size={16} color={GREEN_DEEP} />
+                  </View>
+                  <TextInput
+                    style={styles.input}
+                    value={cnic}
+                    onChangeText={(t) => setCnic(formatCnicInput(t))}
+                    placeholder="CNIC (17301-8912749-1)"
+                    placeholderTextColor={HINT}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="number-pad"
+                    textContentType="username"
+                    returnKeyType="next"
+                    editable={!busy}
+                    onFocus={() => setCnicFocused(true)}
+                    onBlur={() => setCnicFocused(false)}
+                  />
                 </View>
-                <Text style={styles.rememberText}>Remember Me</Text>
-              </Pressable>
-              <Text style={styles.forgot}>Forgot Password?</Text>
+
+                {/* Password */}
+                <View
+                  style={[
+                    styles.field,
+                    passwordFocused && styles.fieldFocused,
+                  ]}
+                  collapsable={false}
+                >
+                  <View style={styles.iconBadge} pointerEvents="none">
+                    <Ionicons name="lock-closed" size={16} color={GREEN_DEEP} />
+                  </View>
+                  <TextInput
+                    style={styles.input}
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder="Password"
+                    placeholderTextColor={HINT}
+                    secureTextEntry={obscurePassword}
+                    textContentType="password"
+                    returnKeyType="done"
+                    editable={!busy}
+                    onSubmitEditing={() => void onSubmit()}
+                    onFocus={() => setPasswordFocused(true)}
+                    onBlur={() => setPasswordFocused(false)}
+                  />
+                  <Pressable
+                    onPress={() => setObscurePassword((v) => !v)}
+                    hitSlop={10}
+                    style={styles.eyeBtn}
+                    accessibilityLabel={obscurePassword ? 'Show password' : 'Hide password'}
+                  >
+                    <Ionicons
+                      name={obscurePassword ? 'eye-outline' : 'eye-off-outline'}
+                      size={20}
+                      color={HINT}
+                    />
+                  </Pressable>
+                </View>
+
+                {error ? <Text style={styles.error}>{error}</Text> : null}
+
+                <View style={styles.rowBetween}>
+                  <Pressable
+                    style={styles.rememberRow}
+                    onPress={() => setRemember((v) => !v)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: remember }}
+                  >
+                    <View style={[styles.checkbox, remember && styles.checkboxOn]}>
+                      {remember ? <Ionicons name="checkmark" size={13} color="#fff" /> : null}
+                    </View>
+                    <Text style={styles.rememberText}>Remember Me</Text>
+                  </Pressable>
+                  <Pressable hitSlop={8}>
+                    <Text style={styles.forgot}>Forgot Password?</Text>
+                  </Pressable>
+                </View>
+
+                <Pressable
+                  onPress={() => void onSubmit()}
+                  disabled={busy}
+                  style={({ pressed }) => [
+                    styles.loginBtnWrap,
+                    pressed && !busy ? styles.pressed : null,
+                    busy ? styles.busy : null,
+                  ]}
+                >
+                  <LinearGradient
+                    colors={[GREEN_BTN_TOP, '#074428', GREEN_BTN_BOT]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.loginBtn}
+                  >
+                    {busy ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <Text style={styles.loginBtnText}>Login →</Text>
+                    )}
+                  </LinearGradient>
+                </Pressable>
+
+              </View>
             </View>
 
-            <Pressable
-              onPress={() => void onSubmit()}
-              disabled={busy}
-              style={({ pressed }) => [styles.loginBtnWrap, pressed && !busy ? styles.pressed : null]}
-            >
-              <LinearGradient
-                colors={['#00695C', '#0A4A62', '#12304A']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.loginBtn}
-              >
-                {busy ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <>
-                    <Text style={styles.loginBtnText}>Login</Text>
-                    <Ionicons name="arrow-forward" size={18} color="#fff" />
-                  </>
-                )}
-              </LinearGradient>
-            </Pressable>
-
-            <View style={styles.versionRow}>
-              <View style={styles.versionLine} />
-              <Text style={styles.version}>Version: 1.0.0</Text>
-              <View style={styles.versionLine} />
+            {/* Slogan */}
+            <View style={styles.sloganRow}>
+              <View style={styles.sloganLine} />
+              <Text style={styles.slogan}>PLAY  •  INSPIRE  •  EXCEL</Text>
+              <View style={styles.sloganLine} />
             </View>
-          </View>
+
+            {/* Footer */}
+            <View style={styles.footer}>
+              <GoldStar size={10} />
+              <Text style={styles.footerText}>Pakistan Cricket Board</Text>
+            </View>
+          </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -240,104 +359,173 @@ export function LoginScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#0B3D2E',
+    backgroundColor: '#001A0D',
     overflow: 'hidden',
   },
-  flex: {
+  formLayer: {
     flex: 1,
+    zIndex: 10,
+    elevation: 10,
+  },
+  stadium: {
+    position: 'absolute',
+    left: 0,
+    opacity: 0.42,
+  },
+  stadiumScrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+  },
+  lightBloom: {
+    position: 'absolute',
+    alignSelf: 'center',
+    left: '15%',
+    right: '15%',
+    height: 160,
+    borderRadius: 100,
+    backgroundColor: 'rgba(200, 230, 255, 0.18)',
   },
   scrollContent: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+  },
+  content: {
+    width: '100%',
+    alignItems: 'center',
+    flexGrow: 1,
     justifyContent: 'space-between',
   },
-  brandHeader: {
-    paddingHorizontal: 28,
-    paddingBottom: 14,
+  brandBlock: {
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    marginBottom: 18,
   },
-  brandSpacer: {
-    flex: 1,
+  logoBadge: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    marginBottom: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 10,
+    borderWidth: 2,
+    borderColor: 'rgba(212,175,55,0.55)',
   },
-  taglineRow: {
+  logoImage: {
+    width: 96,
+    height: 96,
+  },
+  orgTitle: {
+    color: '#FFFFFF',
+    fontSize: 22,
+    fontWeight: '700',
+    textAlign: 'center',
+    letterSpacing: 0.2,
+    textShadowColor: 'rgba(0,0,0,0.35)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
+  orgSubtitle: {
+    color: 'rgba(255,255,255,0.88)',
+    fontSize: 13.5,
+    fontWeight: '500',
+    letterSpacing: 1.6,
+    textAlign: 'center',
+    marginTop: 6,
+  },
+  starDivider: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    marginTop: 12,
   },
-  taglineLine: {
-    width: 28,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,255,255,0.8)',
+  goldRule: {
+    width: 36,
+    height: StyleSheet.hairlineWidth + 0.5,
+    backgroundColor: GOLD,
+    opacity: 0.85,
   },
-  tagline: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-    textShadowColor: 'rgba(0,0,0,0.55)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 6,
+  cardOuter: {
+    marginVertical: 8,
   },
-  sheet: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+  cardGlow: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: -6,
+    height: 28,
+    borderRadius: 40,
+    backgroundColor: 'rgba(212,175,55,0.28)',
+  },
+  card: {
+    backgroundColor: 'rgba(255,255,255,0.97)',
+    borderRadius: 28,
     paddingHorizontal: 22,
-    paddingTop: 28,
+    paddingVertical: 26,
+    borderWidth: 1.5,
+    borderColor: 'rgba(212,175,55,0.45)',
     shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 22,
-    shadowOffset: { width: 0, height: -8 },
-    elevation: 12,
-  },
-  lockBadge: {
-    alignSelf: 'center',
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#E8F5EE',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  loginTitle: {
-    color: LOGIN_GREEN,
-    fontSize: 30,
-    fontWeight: '700',
-    textAlign: 'center',
-    letterSpacing: -0.4,
-  },
-  loginSubtitle: {
-    color: HINT,
-    fontSize: 13.5,
-    lineHeight: 19,
-    textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 18,
+    shadowOpacity: 0.28,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 14,
   },
   field: {
-    minHeight: 56,
+    minHeight: 54,
     borderRadius: 999,
     backgroundColor: FIELD_FILL,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 8,
     marginBottom: 14,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    zIndex: 2,
   },
-  fieldIcon: {
+  fieldFocused: {
+    borderColor: GREEN_DEEP,
+    backgroundColor: '#FFFFFF',
+    shadowColor: GREEN_DEEP,
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 2,
+  },
+  iconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: ICON_BADGE,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginRight: 8,
   },
   input: {
     flex: 1,
-    color: '#1F1F1F',
-    fontSize: 15.5,
+    color: '#1A1A1A',
+    fontSize: 15,
     fontWeight: '500',
-    paddingVertical: 14,
+    paddingVertical: Platform.OS === 'ios' ? 14 : 10,
+    paddingRight: 8,
+    minHeight: 44,
+  },
+  eyeBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
   },
   error: {
     color: '#B42318',
-    fontSize: 13.5,
+    fontSize: 13,
     textAlign: 'center',
     marginBottom: 8,
+    marginTop: -4,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -352,62 +540,88 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   checkbox: {
-    width: 20,
-    height: 20,
+    width: 18,
+    height: 18,
     borderRadius: 4,
     borderWidth: 1.5,
-    borderColor: '#D0D5DD',
+    borderColor: '#C5CDD4',
     backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkboxOn: {
-    backgroundColor: '#1C9B98',
-    borderColor: '#1C9B98',
+    backgroundColor: GREEN_DEEP,
+    borderColor: GREEN_DEEP,
   },
   rememberText: {
     color: LABEL,
-    fontSize: 14.5,
+    fontSize: 13.5,
     fontWeight: '500',
   },
   forgot: {
-    color: TITLE_GREEN,
-    fontSize: 14,
+    color: GREEN_DEEP,
+    fontSize: 13.5,
     fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   loginBtnWrap: {
     borderRadius: 999,
     overflow: 'hidden',
+    shadowColor: GOLD,
+    shadowOpacity: 0.4,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
   loginBtn: {
-    height: 56,
+    height: 54,
     borderRadius: 999,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
   },
   loginBtnText: {
     color: '#fff',
-    fontSize: 17,
-    fontWeight: '600',
+    fontSize: 16.5,
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
   pressed: {
-    opacity: 0.9,
+    transform: [{ scale: 0.98 }],
+    opacity: 0.92,
   },
-  versionRow: {
-    marginTop: 18,
+  busy: {
+    opacity: 0.75,
+  },
+  sloganRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    marginTop: 28,
   },
-  versionLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: '#D7DDE3',
+  sloganLine: {
+    width: 28,
+    height: StyleSheet.hairlineWidth + 0.5,
+    backgroundColor: GOLD,
+    opacity: 0.85,
   },
-  version: {
-    color: HINT,
-    fontSize: 12.5,
+  slogan: {
+    color: GOLD,
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 3.2,
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+    marginBottom: 4,
+  },
+  footerText: {
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 11,
+    fontWeight: '500',
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
   },
 });

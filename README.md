@@ -1,67 +1,77 @@
 # PCB Smart Employee
 
-Production-ready employee management and attendance app for the Pakistan Cricket Board.
+Employee management, admin web portal, and mobile attendance for the Pakistan Cricket Board.
 
+- **Portal:** React + Vite + TypeScript (admin only)
 - **Mobile:** React Native (Expo) + TypeScript
 - **Backend:** Node.js (Express) + TypeScript
-- **Database:** PostgreSQL + Prisma
+- **Database:** SQL Server + Prisma (production on ECS-AIMATIX)
 - **Auth:** JWT access/refresh tokens, bcrypt passwords
 
 ## Monorepo layout
 
 ```text
 pcb-smart-employee/
+  portal/     Admin web portal (users, manager assignment)
   mobile/     Expo app (PCB Smart Employee)
   backend/    Express API
-  README.md
+  docs/       Server deployment notes (no secrets)
+  SmartSWM/   Reference only — do not modify
 ```
+
+Production deployment steps: [docs/SERVER_SETUP.md](docs/SERVER_SETUP.md)
 
 ## Prerequisites
 
 - Node.js 20+
-- PostgreSQL 14+
-- Expo Go (for device testing) or Android Studio / Xcode simulators
+- SQL Server 2019+ (or Express) on the deploy host
+- Expo Go (device testing) or Android Studio / Xcode simulators
 
 ## Backend setup
 
 ```bash
 cd backend
 cp .env.example .env
-# Edit DATABASE_URL and JWT secrets in .env
+# Edit DATABASE_URL, JWT secrets, CORS_ORIGIN, UPLOAD_ROOT in .env only (never commit)
 
 npm install
-npx prisma migrate dev --name init
+npx prisma migrate deploy
 npm run prisma:seed
 npm run dev
 ```
 
-API runs at `http://localhost:4000`.
-
-- Health: `GET /health`
-- Versioned API: `/api/v1/*`
-- Face stubs: `/api/face/*` (always `501` for now)
+API: `http://localhost:4000` — health `GET /health`, API `GET /api/v1/*`
 
 ### Seed accounts
 
-Password for all seeded users: `Password123!`
+Default password (change after first login): `Password123!`
 
 | Role     | Email               |
 |----------|---------------------|
 | Admin    | admin@pcb.gov.pk    |
 | Manager  | manager@pcb.gov.pk  |
 | Employee | ahmed@pcb.gov.pk    |
-| Employee | sara@pcb.gov.pk     |
-| Employee | bilal@pcb.gov.pk    |
 
-### Useful backend scripts
+Sample employees are assigned to the seeded manager via `managerId`.
+
+## Admin portal
 
 ```bash
-npm run dev            # start API with tsx watch
-npm run build          # compile TypeScript
-npm run prisma:migrate # run migrations
-npm run prisma:seed    # seed admin + sample employees
-npm run lint
+cd portal
+cp .env.example .env
+# VITE_API_URL=http://localhost:4000/api/v1
+
+npm install
+npm run dev
 ```
+
+Open the Vite URL (usually `http://localhost:5173`). **Only `ADMIN` role** can sign in.
+
+Portal features (Phase 1):
+
+- User list / search / filter by role
+- Create & edit users, assign **manager** to employees
+- Admin password reset & deactivate user
 
 ## Mobile setup
 
@@ -69,42 +79,31 @@ npm run lint
 cd mobile
 npm install
 
-# Point the app at your API (use your LAN IP for a physical device)
-# Windows PowerShell example:
-#   $env:EXPO_PUBLIC_API_URL="http://192.168.1.10:4000/api/v1"
-#   $env:EXPO_PUBLIC_API_HOST="http://192.168.1.10:4000"
+# Point the app at your API (LAN IP for a physical device)
+# $env:EXPO_PUBLIC_API_URL="http://YOUR_HOST:4000/api/v1"
 
 npm start
 ```
 
-Then press `a` for Android, `i` for iOS, or scan the QR code with Expo Go.
+Theme: primary `#004B23`, accent `#C5A059`
 
-App branding:
+## Roles (app + API)
 
-- Name: **PCB Smart Employee**
-- Logo: `mobile/assets/images/logo.png` (icon, splash, login, header)
-- Theme: primary `#004B23`, accent `#C5A059`
+| Role      | Portal | Mobile |
+|-----------|--------|--------|
+| ADMIN     | Full HR admin | Own + all users attendance/face (API) |
+| MANAGER   | — | Own + direct reports |
+| EMPLOYEE  | — | Self only |
 
-## Features
+Team membership uses `User.managerId` (not department alone).
 
-- Login / logout / refresh / change password
-- Roles: `ADMIN`, `MANAGER`, `EMPLOYEE` (role-based tabs)
-- Profile view/edit + photo upload
-- Attendance check-in/out, today status, monthly history
-- Leave apply / balance / history; managers & admins approve/reject
-- Admin/Manager: employee directory, create/deactivate, attendance reports
-- Dashboard: today status, quick check-in/out, leave balance, recent activity
+## Attendance (Phase 1 API)
 
-## Face recognition readiness
+Check-in/out accepts optional `latitude`, `longitude`, and `markedForUserId` for admin/manager marking a team member.
 
-Not implemented yet. Architecture is prepared:
+## Face recognition
 
-- Prisma: `faceRegistered`, `faceTemplateId`, `faceRegisteredAt`
-- Backend stubs under `backend/src/modules/face/`
-- Attendance check-in/out accept optional `faceImage` (ignored while disabled)
-- Env flag: `FACE_RECOGNITION_ENABLED=false`
-- Mobile flag: `mobile/src/config` → `FACE_RECOGNITION_ENABLED = false`
-- Mobile placeholder: `mobile/src/features/face/`
+Planned next: Python face service + `D:\pcb-smart-employee\App_Data\uploads` (SmartSWM pattern). Stubs remain until `FACE_RECOGNITION_ENABLED=true`.
 
 ## API response shape
 

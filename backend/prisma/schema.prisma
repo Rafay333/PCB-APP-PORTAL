@@ -3,53 +3,82 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlserver"
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  ADMIN
-  MANAGER
-  EMPLOYEE
+model Region {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.NVarChar(50)
+  name      String   @db.NVarChar(100)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  venues    Venue[]
+  districts District[]
+  users     User[]
 }
 
-enum AttendanceStatus {
-  PRESENT
-  ABSENT
-  HALF_DAY
-  ON_LEAVE
+model District {
+  id        Int      @id @default(autoincrement())
+  regionId  Int
+  name      String   @db.NVarChar(200)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  region Region @relation(fields: [regionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users  User[]
+
+  @@unique([regionId, name])
+  @@index([regionId])
 }
 
-enum LeaveType {
-  ANNUAL
-  SICK
-  CASUAL
-}
+model Venue {
+  id        Int      @id @default(autoincrement())
+  regionId  Int
+  name      String   @db.NVarChar(200)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-enum LeaveStatus {
-  PENDING
-  APPROVED
-  REJECTED
-  CANCELLED
+  region Region @relation(fields: [regionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users  User[]
+
+  @@unique([regionId, name])
+  @@index([regionId])
 }
 
 model User {
-  id               String    @id @default(uuid())
-  email            String    @unique
-  passwordHash     String
-  fullName         String
-  employeeId       String    @unique
-  department       String?
-  designation      String?
-  phone            String?
-  profilePhoto     String?
-  role             Role      @default(EMPLOYEE)
+  id               Int       @id @default(autoincrement())
+  email            String    @unique @db.NVarChar(320)
+  passwordHash     String    @db.NVarChar(500)
+  fullName         String    @db.NVarChar(200)
+  employeeId       String    @unique @db.NVarChar(50)
+  cnic             String?   @unique @db.NVarChar(20)
+  department       String?   @db.NVarChar(100)
+  designation      String?   @db.NVarChar(100)
+  phone            String?   @db.NVarChar(30)
+  profilePhoto     String?   @db.NVarChar(500)
+  role             String    @default("EMPLOYEE") @db.NVarChar(20)
   isActive         Boolean   @default(true)
+  regionId         Int?
+  venueId          Int?
+  districtId       Int?
+  managerId        Int?
   faceRegistered   Boolean   @default(false)
-  faceTemplateId   String?
+  faceTemplateId   String?   @db.NVarChar(100)
   faceRegisteredAt DateTime?
+  facePhotoPath    String?   @db.NVarChar(500)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
+
+  region   Region?   @relation(fields: [regionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  venue    Venue?    @relation(fields: [venueId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  district District? @relation(fields: [districtId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  manager User?   @relation("UserManager", fields: [managerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  directReports User[] @relation("UserManager")
 
   refreshTokens  RefreshToken[]
   attendances    Attendance[]
@@ -59,12 +88,16 @@ model User {
 
   @@index([department])
   @@index([role])
+  @@index([managerId])
+  @@index([regionId])
+  @@index([venueId])
+  @@index([districtId])
 }
 
 model RefreshToken {
-  id        String   @id @default(uuid())
-  token     String   @unique
-  userId    String
+  id        Int      @id @default(autoincrement())
+  token     String   @unique @db.NVarChar(500)
+  userId    Int
   expiresAt DateTime
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -73,49 +106,56 @@ model RefreshToken {
 }
 
 model Attendance {
-  id         String           @id @default(uuid())
-  userId     String
-  date       DateTime         @db.Date
-  checkInAt  DateTime?
-  checkOutAt DateTime?
-  status     AttendanceStatus @default(PRESENT)
-  notes      String?
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
-  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  date           DateTime  @db.Date
+  checkInAt      DateTime?
+  checkOutAt     DateTime?
+  checkInLat     Float?
+  checkInLng     Float?
+  checkOutLat      Float?
+  checkOutLng      Float?
+  checkInPhotoPath  String? @db.NVarChar(500)
+  checkOutPhotoPath String? @db.NVarChar(500)
+  markedByUserId   Int?
+  status         String    @default("PRESENT") @db.NVarChar(20)
+  notes          String?   @db.NVarChar(500)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
   @@index([date])
 }
 
 model LeaveBalance {
-  id        String    @id @default(uuid())
-  userId    String
+  id        Int    @id @default(autoincrement())
+  userId    Int
   year      Int
-  leaveType LeaveType
+  leaveType String @db.NVarChar(20)
   total     Int
-  used      Int       @default(0)
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  used      Int    @default(0)
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, year, leaveType])
 }
 
 model LeaveRequest {
-  id           String      @id @default(uuid())
-  userId       String
-  leaveType    LeaveType
-  startDate    DateTime    @db.Date
-  endDate      DateTime    @db.Date
+  id           Int       @id @default(autoincrement())
+  userId       Int
+  leaveType    String    @db.NVarChar(20)
+  startDate    DateTime  @db.Date
+  endDate      DateTime  @db.Date
   days         Float
-  reason       String
-  status       LeaveStatus @default(PENDING)
-  reviewedById String?
+  reason       String    @db.NVarChar(1000)
+  status       String    @default("PENDING") @db.NVarChar(20)
+  reviewedById Int?
   reviewedAt   DateTime?
-  reviewNote   String?
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
-  user         User        @relation("LeaveApplicant", fields: [userId], references: [id], onDelete: Cascade)
-  reviewedBy   User?       @relation("LeaveApprover", fields: [reviewedById], references: [id])
+  reviewNote   String?   @db.NVarChar(500)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  user         User      @relation("LeaveApplicant", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy   User?     @relation("LeaveApprover", fields: [reviewedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([userId, status])
   @@index([status])

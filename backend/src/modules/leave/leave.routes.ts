@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { Role } from '@prisma/client';
+import { Role } from '../../domain/enums';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { authenticate } from '../../middleware/auth';
 import { requireRoles } from '../../middleware/roleGuard';

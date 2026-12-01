@@ -2,9 +2,9 @@ import { apiClient } from './client';
 import { ApiResponse, LoginResult } from '../types/api';
 
 export const authApi = {
-  login: async (email: string, password: string) => {
-    const { data } = await apiClient.post<ApiResponse<LoginResult>>('/auth/login', {
-      email,
+  loginMobile: async (cnic: string, password: string) => {
+    const { data } = await apiClient.post<ApiResponse<LoginResult>>('/auth/login-mobile', {
+      cnic,
       password,
     });
     return data.data;

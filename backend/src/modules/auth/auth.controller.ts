@@ -4,6 +4,7 @@ import { authService } from './auth.service';
 import {
   ChangePasswordInput,
   LoginInput,
+  LoginMobileInput,
   LogoutInput,
   RefreshInput,
 } from './auth.schema';
@@ -11,6 +12,11 @@ import {
 export class AuthController {
   login = async (req: Request, res: Response) => {
     const result = await authService.login(req.body as LoginInput);
+    return sendSuccess(res, result, 'Login successful');
+  };
+
+  loginMobile = async (req: Request, res: Response) => {
+    const result = await authService.loginMobile(req.body as LoginMobileInput);
     return sendSuccess(res, result, 'Login successful');
   };
 

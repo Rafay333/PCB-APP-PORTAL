@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { Role } from '@prisma/client';
+import { Role } from '../domain/enums';
 import { env } from '../config/env';
 
 export interface AccessTokenPayload {

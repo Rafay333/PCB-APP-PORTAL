@@ -1,5 +1,6 @@
-import { LeaveType, PrismaClient, Role } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { LeaveType, Role } from '../src/domain/enums';
 
 const prisma = new PrismaClient();
 
@@ -62,6 +63,7 @@ async function main() {
       department: 'Operations',
       designation: 'Cricket Analyst',
       phone: '+920000000003',
+      managerId: manager.id,
     },
     {
       email: 'sara@pcb.gov.pk',
@@ -70,6 +72,7 @@ async function main() {
       department: 'Operations',
       designation: 'HR Coordinator',
       phone: '+920000000004',
+      managerId: manager.id,
     },
     {
       email: 'bilal@pcb.gov.pk',
@@ -78,6 +81,7 @@ async function main() {
       department: 'Finance',
       designation: 'Accounts Officer',
       phone: '+920000000005',
+      managerId: manager.id,
     },
   ];
 
@@ -85,7 +89,7 @@ async function main() {
   for (const emp of employees) {
     const user = await prisma.user.upsert({
       where: { email: emp.email },
-      update: {},
+      update: { managerId: emp.managerId },
       create: {
         ...emp,
         passwordHash,
@@ -100,9 +104,7 @@ async function main() {
   }
 
   console.log('Seed complete. Default password for all users: Password123!');
-  console.log('Admin: admin@pcb.gov.pk');
-  console.log('Manager: manager@pcb.gov.pk');
-  console.log('Employees: ahmed@pcb.gov.pk, sara@pcb.gov.pk, bilal@pcb.gov.pk');
+  console.log('Admin portal login: admin@pcb.gov.pk');
 }
 
 main()
